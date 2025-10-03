@@ -1,0 +1,59 @@
+name: CI with Cache
+
+on: 
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  test-cache:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js (for demo purposes)
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        
+    - name: Cache node_modules
+      uses: actions/cache@v4
+      id: npm-cache
+      with:
+        path: |
+          node_modules
+          ~/.npm
+        key: cache-d169566-${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.js') }}
+        restore-keys: |
+          cache-d169566-${{ runner.os }}-node-
+          
+    - name: Install dependencies (if cache miss)
+      run: |
+        echo "Installing dependencies..."
+        npm init -y
+        npm install lodash
+      if: steps.npm-cache.outputs.cache-hit != 'true'
+      
+    - name: prime-cache-d169566
+      run: |
+        echo "=== CACHE STATUS REPORT ==="
+        echo "Cache Hit: ${{ steps.npm-cache.outputs.cache-hit }}"
+        echo "Primary Key: ${{ steps.npm-cache.outputs.cache-primary-key }}"
+        
+        if [ "${{ steps.npm-cache.outputs.cache-hit }}" == "true" ]; then
+          echo "✅ SUCCESS: Cache was restored successfully!"
+          echo "📁 Cached files are available"
+          ls -la node_modules 2>/dev/null || echo "No node_modules directory"
+        else
+          echo "🔄 Cache miss - dependencies were installed fresh"
+          echo "📦 New cache will be saved for next run"
+          ls -la node_modules 2>/dev/null || echo "No node_modules directory yet"
+        fi
+        
+    - name: Verify cache worked
+      run: |
+        echo "Verifying installation..."
+        ls -la | grep node_modules || echo "No node_modules found"
+        [ -d "node_modules" ] && echo "✅ node_modules exists!" || echo "❌ node_modules missing"
